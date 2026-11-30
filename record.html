@@ -19,6 +19,11 @@ h2{font-size:15px;color:var(--mut);margin:16px 0 8px}
 .nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
 .card{background:var(--card);border-radius:14px;padding:14px;margin-top:14px;box-shadow:0 1px 4px #0001}
 .who{font-size:20px;font-weight:800}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px #0001}
+.form label{font-size:13px;color:var(--mut);font-weight:700;display:flex;flex-direction:column;gap:4px}
+.form input,.form select{font-size:18px;padding:10px;border:1.5px solid var(--line);border-radius:10px;width:100%}
+.form .full{grid-column:1/-1}
+.go{grid-column:1/-1;background:#1f3a5f;color:#fff;border:0;border-radius:10px;padding:12px;font-size:17px;font-weight:800;cursor:pointer}
 .sec{font-weight:800;margin:14px 0 6px;font-size:16px}
 .sec.tt{color:var(--tt)}.sec.bb{color:var(--bb)}
 .wrap{overflow-x:auto}
@@ -33,51 +38,42 @@ tr.sum td{background:#fff4e8;font-weight:800}
 </style>
 </head>
 <body>
-<header><h1>내 리그 기록 보기</h1><p>반 → 내 번호를 누르면 탁구·야구 경기별 기록이 나와요 (보기 전용)</p></header>
+<header><h1>내 리그 기록 보기</h1><p>반·번호·이름을 넣으면 내 탁구·야구 경기별 기록이 나와요 (보기 전용)</p></header>
 <main>
-  <h2>1. 반 고르기</h2>
-  <div class="chips" id="cls"></div>
-  <h2 id="numH" hidden>2. 내 번호 누르기</h2>
-  <div class="nums" id="nums"></div>
+  <form class="form" id="f" autocomplete="off">
+    <label>반<select id="c"><option value="1">2학년 1반</option><option value="2">2학년 2반</option><option value="3">2학년 3반</option><option value="4">2학년 4반</option><option value="5">2학년 5반</option><option value="6">2학년 6반</option><option value="7">2학년 7반</option><option value="8">2학년 8반</option><option value="9">2학년 9반</option><option value="10">2학년 10반</option></select></label>
+    <label>번호<input id="n" inputmode="numeric" pattern="[0-9]*" placeholder="예: 5"></label>
+    <label class="full">이름<input id="nm" placeholder="예: 홍길동"></label>
+    <button class="go" type="submit">내 기록 보기</button>
+  </form>
   <div id="out"></div>
-  <p class="note" id="foot"></p>
+  <p class="note">내 기록만 볼 수 있어요. 친구 기록은 열어 보지 않아요. 기록이 틀리면 선생님께 말해 주세요.</p>
 </main>
 <script>
 const DB='https://baseball-record-1d9a5-default-rtdb.asia-southeast1.firebasedatabase.app/baseball/';
 const tok=(location.hash||'').slice(1).replace(/[^a-z0-9_]/gi,'');
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let D=null,C=null;
-function save(k,v){try{localStorage.setItem('rec_'+k,v)}catch(e){}}
-function load(k){try{return localStorage.getItem('rec_'+k)}catch(e){return null}}
-async function start(){
+async function key(c,n,nm){const b=new TextEncoder().encode(c+'|'+n+'|'+nm);const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)}
+try{const v=JSON.parse(localStorage.getItem('rec_me')||'null');if(v){$('#c').value=v.c;$('#n').value=v.n;$('#nm').value=v.nm}}catch(e){}
+$('#f').onsubmit=async e=>{e.preventDefault();
   if(!tok){$('#out').innerHTML='<div class="err">선생님이 준 링크로 들어와 주세요.</div>';return}
-  try{const r=await fetch(DB+tok+'.json');D=await r.json()}catch(e){}
-  if(D&&Array.isArray(D.cls)){const o={};D.cls.forEach((v,i)=>{if(v)o[i]=v});D.cls=o}
-  if(!D||!D.cls){$('#out').innerHTML='<div class="err">기록을 불러오지 못했어요. 인터넷을 확인하거나 선생님께 링크를 다시 받아 주세요.</div>';return}
-  const ks=Object.keys(D.cls).sort((a,b)=>a-b);
-  $('#cls').innerHTML=ks.map(k=>`<button data-c="${esc(k)}">2학년 ${esc(k)}반</button>`).join('');
-  $('#cls').querySelectorAll('button').forEach(b=>b.onclick=()=>pickC(b.dataset.c));
-  $('#foot').textContent='기록 기준일 '+(D.made||'')+' · 기록이 틀리면 선생님께 말해 주세요.';
-  const lc=load('c');if(lc&&D.cls[lc])pickC(lc,load('n'));
-}
-function pickC(c,n){C=c;save('c',c);
-  $('#cls').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));
-  $('#numH').hidden=false;const L=D.cls[c]||[];
-  $('#nums').innerHTML=L.map(s=>`<button data-n="${s.n}">${s.n}</button>`).join('');
-  $('#nums').querySelectorAll('button').forEach(b=>b.onclick=()=>pickN(b.dataset.n));
-  $('#out').innerHTML='';if(n&&L.some(s=>String(s.n)===n))pickN(n)}
-function pickN(n){save('n',n);
-  $('#nums').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.n===n));
-  const s=(D.cls[C]||[]).find(x=>String(x.n)===n);if(!s)return;
-  let h=`<div class="card"><div class="who">2학년 ${esc(C)}반 ${esc(s.n)}번 ${esc(s.nm)}</div><p class="note">이 표를 보고서 ① 칸에 «경기 1, 2, 3…» 순서대로 그대로 옮겨 적어요.</p>`;
+  const c=$('#c').value,n=String(parseInt($('#n').value,10)||''),nm=$('#nm').value.replace(/\s/g,'');
+  if(!n||!nm){$('#out').innerHTML='<div class="err">번호와 이름을 넣어 주세요.</div>';return}
+  $('#out').innerHTML='<p class="note">찾는 중…</p>';
+  let s=null;try{const r=await fetch(DB+tok+'/s/'+(await key(c,n,nm))+'.json');s=await r.json()}catch(e){$('#out').innerHTML='<div class="err">인터넷 연결을 확인해 주세요.</div>';return}
+  if(!s){$('#out').innerHTML='<div class="err">기록을 찾지 못했어요. 반·번호·이름을 다시 확인해 주세요.</div>';return}
+  try{localStorage.setItem('rec_me',JSON.stringify({c,n,nm}))}catch(e){}
+  show(c,n,nm,s)};
+function show(C,N,NM,s){
+  let h=`<div class="card"><div class="who">2학년 ${esc(C)}반 ${esc(N)}번 ${esc(NM)}</div><p class="note">이 표를 보고서 ① 칸에 «경기 1, 2, 3…» 순서대로 그대로 옮겨 적어요.</p>`;
   const tt=s.tt||[];
   h+='<div class="sec tt">🏓 탁구 리그</div>';
   if(tt.length){let w=0,me=0,op=0;
     h+='<div class="wrap"><table><tr><th>경기</th><th>상대</th><th>내 점수</th><th>상대 점수</th><th>득실</th><th>승/패</th></tr>'+
       tt.map((m,i)=>{w+=m[3]==='승'?1:0;me+=m[1];op+=m[2];return`<tr><td>경기 ${i+1}</td><td>${esc(m[0])}</td><td>${m[1]}</td><td>${m[2]}</td><td>${m[1]-m[2]>0?'+':''}${m[1]-m[2]}</td><td class="${m[3]==='승'?'win':'lose'}">${esc(m[3])}</td></tr>`}).join('')+
       `<tr class="sum"><td>누적</td><td>${w}승 ${tt.length-w}패</td><td>평균 ${(me/tt.length).toFixed(1)}</td><td>평균 ${(op/tt.length).toFixed(1)}</td><td>${me-op>0?'+':''}${me-op}</td><td></td></tr></table></div>`}
-  else h+='<p class="note">탁구 기록이 없어요. (이 반은 매치메이커 탁구 기록이 없거나 이름이 달라요)</p>';
+  else h+='<p class="note">탁구 기록이 없어요.</p>';
   const bb=s.bb||[];
   h+='<div class="sec bb">⚾ 야구 리그</div>';
   if(bb.length){const t=[0,0,0,0,0];
@@ -86,8 +82,7 @@ function pickN(n){save('n',n);
       `<tr class="sum"><td>누적</td><td colspan="2">${bb.length}경기</td><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td><td>${t[3]}</td><td>${t[4]}</td></tr></table></div>`+
       '<p class="note">수비 아웃 참여 = 수비 9명 안에 들어간 경기(수비 참여) + 아웃 처리 횟수</p>'}
   else h+='<p class="note">야구 기록이 없어요.</p>';
-  $('#out').innerHTML=h+'</div>';$('#out').scrollIntoView({behavior:'smooth',block:'start'})}
-start();
+  $('#out').innerHTML=h+'</div>'}
 </script>
 </body>
 </html>
