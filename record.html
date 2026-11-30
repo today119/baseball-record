@@ -57,8 +57,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 async function key(c,n,nm){const b=new TextEncoder().encode(c+'|'+n+'|'+nm);const h=await crypto.subtle.digest('SHA-256',b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24)}
 try{const v=JSON.parse(localStorage.getItem('rec_me')||'null');if(v){$('#c').value=v.c;$('#n').value=v.n;$('#nm').value=v.nm}}catch(e){}
 $('#f').onsubmit=async e=>{e.preventDefault();
-  if(!tok){$('#out').innerHTML='<div class="err">선생님이 준 링크로 들어와 주세요.</div>';return}
-  const c=$('#c').value,n=String(parseInt($('#n').value,10)||''),nm=$('#nm').value.replace(/\s/g,'');
+  if(!tok||!/^rk_/.test(tok)){$('#out').innerHTML='<div class="err">예전 링크예요. 클래스룸 안내문의 새 링크로 다시 들어와 주세요.</div>';return}
+  const c=$('#c').value,n=String(parseInt($('#n').value,10)||''),nm=$('#nm').value.normalize('NFC').replace(/\s/g,'');
   if(!n||!nm){$('#out').innerHTML='<div class="err">번호와 이름을 넣어 주세요.</div>';return}
   $('#out').innerHTML='<p class="note">찾는 중…</p>';
   let s=null;try{const r=await fetch(DB+tok+'/s/'+(await key(c,n,nm))+'.json');s=await r.json()}catch(e){$('#out').innerHTML='<div class="err">인터넷 연결을 확인해 주세요.</div>';return}
