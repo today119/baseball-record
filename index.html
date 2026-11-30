@@ -850,7 +850,7 @@ function advance(bases, batterSid, kind, fcIdx){
 function isAB(kind){ return kind !== 5 && kind !== 6 && kind !== 7; }
 function isHit(kind){ return kind>=1 && kind<=4; }
 
-var APP_VER = '2026-11-17d';
+var APP_VER = '2026-11-30a';
 /* Firebase 는 앞칸이 비은 배열([null,'s1',null])을 {1:'s1'} 객체로 돌려준다 → 늘 3칸 배열로 */
 function normBases(b){ b = b||{}; return [b[0]||null, b[1]||null, b[2]||null]; }
 /* ───── 상태 ──────────────────────────────────────────── */
@@ -4928,8 +4928,8 @@ function showSuno(m, label){
   var d = document.createElement('div'); d.id = 'sunoBox';
   d.innerHTML = '<div class="sh"><span>🎵 '+esc(label||'응원가')+' <small>▶ 를 눌러 재생</small></span><button id="sunoX">✕ 닫기</button></div>'+
     (m.suno ? '<iframe src="'+esc(sunoEmbed(m))+'" allow="autoplay; encrypted-media" title="수노 플레이어"></iframe>'
-            : '<div style="padding:18px 12px;text-align:center"><a class="btn pri" style="font-size:18px;padding:14px 22px;display:inline-block" href="'+esc(m.link)+'" target="_blank" rel="noopener">▶ '+(/mureka/i.test(m.link)?'무레카':'수노')+'에서 열어 재생</a></div>')+
-    '<div class="sf">수노 링크 응원가는 자동 재생이 안 돼요 · 안 보이면 <a href="'+esc(m.link || sunoEmbed(m))+'" target="_blank" rel="noopener">수노에서 열기</a></div>';
+            : '<div style="padding:18px 12px;text-align:center"><a class="btn pri" style="font-size:18px;padding:14px 22px;display:inline-block" href="'+esc(m.link)+'" target="sunoPlay">▶ '+(/mureka/i.test(m.link)?'무레카':'수노')+'에서 열어 재생</a></div>')+
+    '<div class="sf">수노 링크 응원가는 자동 재생이 안 돼요 · 안 보이면 <a href="'+esc(m.link || sunoEmbed(m))+'" target="sunoPlay">수노에서 열기</a></div>';
   document.body.appendChild(d);
   placeSuno();
   el('sunoX').onclick = closeSuno;
