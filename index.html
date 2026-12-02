@@ -850,7 +850,7 @@ function advance(bases, batterSid, kind, fcIdx){
 function isAB(kind){ return kind !== 5 && kind !== 6 && kind !== 7; }
 function isHit(kind){ return kind>=1 && kind<=4; }
 
-var APP_VER = '2026-11-30a';
+var APP_VER = '2026-12-02a';
 /* Firebase 는 앞칸이 비은 배열([null,'s1',null])을 {1:'s1'} 객체로 돌려준다 → 늘 3칸 배열로 */
 function normBases(b){ b = b||{}; return [b[0]||null, b[1]||null, b[2]||null]; }
 /* ───── 상태 ──────────────────────────────────────────── */
@@ -5145,14 +5145,16 @@ function ttsVoiceName(){ return S.cfg.ttsVoice || 'ko-KR-Chirp3-HD-Puck'; }
 function googleTTS(text){
   var key = (S.cfg.ttsKey||'').trim(); if(!key || !audioCtx()) return Promise.reject('no key');
   var ck = ttsVoiceName()+'|'+text; if(_gtts[ck]) return Promise.resolve(_gtts[ck]);
-  return fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key), {
+  /* 12/2 «소개를 자꾸 눌러야 해» — 학교 망에서 구글 음성 요청이 늦게 끝나면 응원가가 안 넘어갔다 → 5초 넘으면 기기 음성으로 */
+  var to = new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('구글 음성 5초 초과')); }, 5000); });
+  return Promise.race([to, fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key='+encodeURIComponent(key), {
     method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({input:{text:text}, voice:{languageCode:'ko-KR', name:ttsVoiceName()},
                           audioConfig:/Chirp/.test(ttsVoiceName()) ? {audioEncoding:'MP3', speakingRate:1.08} : {audioEncoding:'MP3', speakingRate:1.08, pitch:1.0}})
   }).then(function(r){ return r.json(); }).then(function(j){
     if(!j.audioContent) throw new Error((j.error&&j.error.message)||'구글 음성 실패');
     return decodeAudio(b64ToBytes(j.audioContent).buffer);
-  }).then(function(buf){ _gtts[ck] = buf; return buf; });
+  }).then(function(buf){ _gtts[ck] = buf; return buf; })]);
 }
 function speak(text, done){
   if((S.cfg.ttsKey||'').trim()){
@@ -5205,14 +5207,19 @@ function cheerBatter(g, force){
   ensureSong(sc, sid);                                 // 멘트 나가는 동안 미리 준비
   var sm0 = songMeta(sc, sid);
   if(sm0 && sm0.link) showSuno(sm0, lab);              // 수노 창은 멘트 시작과 함께 띄운다 — 멘트 동안 플레이어가 미리 로딩된다
-  speak(introText(g, b, g.st.idx, cum, hist), function(){
+  var itx = introText(g, b, g.st.idx, cum, hist), went = false;
+  /* 12/2 안전장치 — 소개 음성이 끝났다는 신호가 안 와도 일정 시간 뒤엔 응원가로 넘어간다 */
+  setTimeout(function(){ if(!went && my === SONG.seq){ SONG.speaking = false; go(); } }, 6000 + itx.length*180);
+  speak(itx, go);
+  function go(){
+    if(went) return; went = true;
     if(my !== SONG.seq) return;
     SONG.seq--;                                        // playSong 이 다시 올린다
     var sm = songMeta(sc, sid);
     if(sm && sm.link){ if(!el('sunoBox')) showSuno(sm, lab); }   // 수노 링크 → 플레이어 창 (▶ 는 사람이)
     else playSong(sc, sid, lab);
     var nx = order[g.st.idx+1]; if(nx) setTimeout(function(){ var nc = songCls(g, atk), ns = songSid(nc, nx.sid), na = altCheer(nc, ns, nx); if(na){ nc = na.sc; ns = na.sid; } ensureSong(nc, ns); }, 1500);
-  });
+  }
 }
 
 /* 경기 화면 음향 막대 */
