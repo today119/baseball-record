@@ -199,6 +199,8 @@ td.sc.tot{color:var(--warn);font-size:15px}
 .sbar button{min-width:calc(var(--u) * 4);padding:0 calc(var(--u) * .8);font-size:calc(var(--u) * 1.25)}
 .sbar #sPlay,.sbar #sStop{min-width:calc(var(--u) * 6)}
 .sbar #sPlay{background:#173a5e;border-color:#3d7fc0;color:#fff}
+.sbar #sAuto.offw{background:#c0392b;border-color:#ff7b6b;color:#fff;font-weight:800;animation:offblink 1.2s ease-in-out infinite}
+@keyframes offblink{50%{opacity:.55}}
 .sbar button.on{background:#123a2a;border-color:#2f8f5f;color:#9ef0c0}
 .sbar .slab{background:#0f1b38;border:1px solid #2a4580;border-radius:calc(var(--u) * .55);padding:calc(var(--u) * .55) calc(var(--u) * .8);margin-right:calc(var(--u) * .6);font-size:calc(var(--u) * 1.05);font-weight:800;color:#c9d6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   max-width:calc(var(--u) * 13)}
@@ -850,7 +852,7 @@ function advance(bases, batterSid, kind, fcIdx){
 function isAB(kind){ return kind !== 5 && kind !== 6 && kind !== 7; }
 function isHit(kind){ return kind>=1 && kind<=4; }
 
-var APP_VER = '2026-12-02b';
+var APP_VER = '2026-12-02e';
 /* Firebase 는 앞칸이 비은 배열([null,'s1',null])을 {1:'s1'} 객체로 돌려준다 → 늘 3칸 배열로 */
 function normBases(b){ b = b||{}; return [b[0]||null, b[1]||null, b[2]||null]; }
 /* ───── 상태 ──────────────────────────────────────────── */
@@ -5232,7 +5234,7 @@ function songBarHTML(){
     '<button id="sPlay" title="일시정지/재생">'+(SONG.paused ? '▶ 재생' : '⏸ 멈춤')+'</button>'+
     '<button id="sStop" title="정지">⏹ 정지</button>'+
     '<button id="sRe" title="타자 소개 다시">🔁 소개</button>'+
-    '<button id="sAuto" class="'+(SONG.auto?'on':'')+'">자동 '+(SONG.auto?'ON':'OFF')+'</button>'+
+    '<button id="sAuto" class="'+(SONG.auto?'on':'offw')+'" title="자동이 꺼져 있으면 타자가 바뀌어도 소개·응원가가 안 나와요">'+(SONG.auto?'자동 ON':'⚠ 자동 OFF')+'</button>'+
     '<span class="slab'+(SONG.paused?' pz':'')+'">'+lb+(SONG.paused?' · 일시정지':'')+'</span></span>';
 }
 function songBar(){
