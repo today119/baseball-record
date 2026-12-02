@@ -850,7 +850,7 @@ function advance(bases, batterSid, kind, fcIdx){
 function isAB(kind){ return kind !== 5 && kind !== 6 && kind !== 7; }
 function isHit(kind){ return kind>=1 && kind<=4; }
 
-var APP_VER = '2026-12-02b';
+var APP_VER = '2026-12-02c';
 /* Firebase 는 앞칸이 비은 배열([null,'s1',null])을 {1:'s1'} 객체로 돌려준다 → 늘 3칸 배열로 */
 function normBases(b){ b = b||{}; return [b[0]||null, b[1]||null, b[2]||null]; }
 /* ───── 상태 ──────────────────────────────────────────── */
@@ -4909,6 +4909,30 @@ function altCheer(sc, sid, b){
   var n = parseInt(String(b.sid).replace(/^s/, ''), 10) || 0, k = L[n % L.length];
   return { sc: k, sid: CLASS_SID, lab: b.name+' 응원가 ('+k+' 학급 곡)' };
 }
+function fileCheer(b){
+  var L = Object.keys(SONG.idx).filter(function(k){ var m = songMeta(k, CLASS_SID); return m && !m.link; })
+            .sort(function(a, c){ return (parseInt(a)||0) - (parseInt(c)||0); });
+  if(!L.length) return null;
+  var n = parseInt(String(b.sid).replace(/^s/, ''), 10) || 0;
+  return { sc: L[n % L.length] };
+}
+/* 수노 창의 ▶ 를 누르면 iframe 으로 초점이 옮겨가며 window blur 가 난다 → 자동으로 틀던 학급 곡을 끈다 */
+window.addEventListener('blur', function(){
+  setTimeout(function(){
+    var a = document.activeElement, bx = el('sunoBox');
+    if(bx && a && a.tagName === 'IFRAME' && bx.contains(a) && SONG.sunoAuto){ SONG.sunoAuto = false; stopSong(.4); songBar(); }
+  }, 0);
+});
+/* 「수노에서 열기」 탭 — 창을 기억해 두었다가 다음 타자로 넘어가면 이전 곡을 멈춘다(탭은 그대로, 화면은 안 넘어감) */
+function sunoOpen(href){
+  SONG.sunoAuto = false; stopSong(.3); songBar();
+  try{ SONG.sunoWin = window.open(href, 'sunoPlay'); }catch(e){}
+  return false;
+}
+function sunoQuiet(){
+  var w = SONG.sunoWin; if(!w) return;
+  try{ if(!w.closed) w.location.replace('about:blank'); }catch(e){}
+}
 function songCount(ix){ return Object.keys(ix||{}).filter(function(k){ return k.charAt(0) !== '_'; }).length; }
 
 /* ── 🔗 수노 링크 응원가 (2026-10-06) ──
@@ -4931,11 +4955,12 @@ function showSuno(m, label){
   var d = document.createElement('div'); d.id = 'sunoBox';
   d.innerHTML = '<div class="sh"><span>🎵 '+esc(label||'응원가')+' <small>▶ 를 눌러 재생</small></span><button id="sunoX">✕ 닫기</button></div>'+
     (m.suno ? '<iframe src="'+esc(sunoEmbed(m))+'" allow="autoplay; encrypted-media" title="수노 플레이어"></iframe>'
-            : '<div style="padding:18px 12px;text-align:center"><a class="btn pri" style="font-size:18px;padding:14px 22px;display:inline-block" href="'+esc(m.link)+'" target="sunoPlay">▶ '+(/mureka/i.test(m.link)?'무레카':'수노')+'에서 열어 재생</a></div>')+
-    '<div class="sf">수노 링크 응원가는 자동 재생이 안 돼요 · 안 보이면 <a href="'+esc(m.link || sunoEmbed(m))+'" target="sunoPlay">수노에서 열기</a></div>';
+            : '<div style="padding:18px 12px;text-align:center"><a class="btn pri" style="font-size:18px;padding:14px 22px;display:inline-block" href="'+esc(m.link)+'" target="sunoPlay" data-suno="1">▶ '+(/mureka/i.test(m.link)?'무레카':'수노')+'에서 열어 재생</a></div>')+
+    '<div class="sf">수노 링크 응원가는 자동 재생이 안 돼요 · 안 보이면 <a href="'+esc(m.link || sunoEmbed(m))+'" target="sunoPlay" data-suno="1">수노에서 열기</a></div>';
   document.body.appendChild(d);
   placeSuno();
   el('sunoX').onclick = closeSuno;
+  [].forEach.call(d.querySelectorAll('a[data-suno]'), function(x){ x.onclick = function(){ return sunoOpen(x.href); }; });
   SONG.cur = {sid:'', label:(label||'응원가')+' (수노)'}; songBar();
 }
 function closeSuno(){ var b = el('sunoBox'); if(b) b.parentNode.removeChild(b); }
@@ -5042,7 +5067,7 @@ function togglePause(){
   songBar();
 }
 function stopAll(){
-  SONG.seq++; stopSong(.2); closeSuno();
+  SONG.seq++; stopSong(.2); closeSuno(); sunoQuiet(); SONG.sunoAuto = false;
   try{ speechSynthesis.cancel(); }catch(e){}
   if(SONG._gsrc){ try{ SONG._gsrc.stop(); }catch(e){} SONG._gsrc = null; }
   SONG.speaking = false; songBar();
@@ -5203,7 +5228,7 @@ function cheerBatter(g, force){
   var cum = tally(allAtbats(c), allDefense(c), {});
   var hist = allAtbats(c).filter(function(a){ return a.sid===b.sid; });
   var my = ++SONG.seq;
-  stopSong(.3); closeSuno(); try{ speechSynthesis.cancel(); }catch(e){}
+  stopSong(.3); closeSuno(); sunoQuiet(); SONG.sunoAuto = false; try{ speechSynthesis.cancel(); }catch(e){}
   var sid = songSid(sc, b.sid), lab = sid === CLASS_SID ? sc+' 학급 응원가' : b.name+' 응원가';
   /* 11/17 3반:9반 — 응원가 안 낸 학생이 많으면 같은 학급 곡만 계속 나왔다 → 학번 따라 여러 반 학급 곡을 돌아가며 */
   var alt = altCheer(sc, sid, b); if(alt){ sc = alt.sc; sid = alt.sid; lab = alt.lab; }
@@ -5219,7 +5244,13 @@ function cheerBatter(g, force){
     if(my !== SONG.seq) return;
     SONG.seq--;                                        // playSong 이 다시 올린다
     var sm = songMeta(sc, sid);
-    if(sm && sm.link){ if(!el('sunoBox')) showSuno(sm, lab); }   // 수노 링크 → 플레이어 창 (▶ 는 사람이)
+    if(sm && sm.link){
+      if(!el('sunoBox')) showSuno(sm, lab);                // 수노 링크 → 플레이어 창 (▶ 는 사람이)
+      /* 12/2 «타자 결과에 따라 음원이 자동으로 안 바뀌어» — 학생 곡 대부분이 수노 링크라 ▶ 전엔 조용했다
+         → 그동안 학급 응원가 파일을 자동으로 튼다. 수노 창의 ▶ 를 누르면(창에 초점) 자동 곡은 꺼진다 */
+      var fb = fileCheer(b);
+      if(fb){ playSong(fb.sc, CLASS_SID, b.name+' 타석 · '+fb.sc+' 학급 곡').then(function(ok){ if(ok) SONG.sunoAuto = true; }); }
+    }
     else playSong(sc, sid, lab);
     var nx = order[g.st.idx+1]; if(nx) setTimeout(function(){ var nc = songCls(g, atk), ns = songSid(nc, nx.sid), na = altCheer(nc, ns, nx); if(na){ nc = na.sc; ns = na.sid; } ensureSong(nc, ns); }, 1500);
   }
